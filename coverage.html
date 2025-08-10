@@ -1,0 +1,1102 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>batchTransfer: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">batchTransfer/batch_transfer.go (0.0%)</option>
+				
+				<option value="file1">batchTransfer/bty_client.go (0.0%)</option>
+				
+				<option value="file2">batchTransfer/bty_transaction.go (0.0%)</option>
+				
+				<option value="file3">batchTransfer/config.go (0.0%)</option>
+				
+				<option value="file4">batchTransfer/csv_processor.go (0.0%)</option>
+				
+				<option value="file5">batchTransfer/main.go (0.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package main
+
+import (
+        "encoding/csv"
+        "fmt"
+        "os"
+        "sync"
+        "time"
+)
+
+// BatchTransfer 批量转账结构体
+type BatchTransfer struct {
+        config     *Config
+        btyClient  *BTYClient
+        btyTx      *BTYTransaction
+        csvProc    *CSVProcessor
+        hotWallet  string
+        privateKey string
+}
+
+// TransferResult 转账结果结构体
+type TransferResult struct {
+        Index     int
+        Address   string
+        Amount    float64
+        TxHash    string
+        Success   bool
+        Error     error
+        Timestamp time.Time
+}
+
+// NewBatchTransfer 创建新的批量转账实例
+func NewBatchTransfer(config *Config) *BatchTransfer <span class="cov0" title="0">{
+        return &amp;BatchTransfer{
+                config:    config,
+                btyClient: NewBTYClient(config.BTY.RPCURL),
+                btyTx:     NewBTYTransaction(),
+                csvProc:   NewCSVProcessor(config.CSV.FilePath, config.CSV.HasHeader),
+        }
+}</span>
+
+// SetHotWallet 设置热钱包信息
+func (bt *BatchTransfer) SetHotWallet(address, privateKey string) <span class="cov0" title="0">{
+        bt.hotWallet = address
+        bt.privateKey = privateKey
+}</span>
+
+// CheckBalance 检查热钱包余额是否充足
+func (bt *BatchTransfer) CheckBalance() error <span class="cov0" title="0">{
+        fmt.Println("正在检查热钱包余额...")
+
+        balance, err := bt.btyClient.GetBalance(bt.hotWallet)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("查询热钱包余额失败: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">balanceFloat := FormatBalance(balance)
+        fmt.Printf("热钱包地址: %s\n", bt.hotWallet)
+        fmt.Printf("当前余额: %f BTY\n", balanceFloat)
+
+        // 读取转账记录
+        records, err := bt.csvProc.ReadTransferRecords()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("读取转账记录失败: %v", err)
+        }</span>
+
+        // 计算总转账金额
+        <span class="cov0" title="0">totalAmount := bt.csvProc.CalculateTotalAmount(records)
+        totalFees := float64(len(records)) * bt.config.BTY.Fee
+        totalNeeded := totalAmount + totalFees
+
+        fmt.Printf("总转账金额: %f BTY\n", totalAmount)
+        fmt.Printf("总手续费: %f BTY\n", totalFees)
+        fmt.Printf("总需要金额: %f BTY\n", totalNeeded)
+
+        if balanceFloat &lt; totalNeeded </span><span class="cov0" title="0">{
+                return fmt.Errorf("余额不足: 当前余额 %f BTY, 需要 %f BTY", balanceFloat, totalNeeded)
+        }</span>
+
+        <span class="cov0" title="0">fmt.Println("余额检查通过 ✓")
+        return nil</span>
+}
+
+// ExecuteBatchTransfer 执行批量转账
+func (bt *BatchTransfer) ExecuteBatchTransfer() ([]TransferResult, error) <span class="cov0" title="0">{
+        fmt.Println("开始执行批量转账...")
+
+        // 读取转账记录
+        records, err := bt.csvProc.ReadTransferRecords()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("读取转账记录失败: %v", err)
+        }</span>
+
+        // 验证记录
+        <span class="cov0" title="0">err = bt.csvProc.ValidateRecords(records)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("验证转账记录失败: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">fmt.Printf("共读取到 %d 条转账记录\n", len(records))
+
+        // 检查余额
+        err = bt.CheckBalance()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // 执行转账
+        <span class="cov0" title="0">results := make([]TransferResult, 0, len(records))
+
+        if bt.config.BTY.MaxConcurrent &gt; 1 </span><span class="cov0" title="0">{
+                results = bt.executeConcurrentTransfer(records)
+        }</span> else<span class="cov0" title="0"> {
+                results = bt.executeSequentialTransfer(records)
+        }</span>
+
+        // 统计结果
+        <span class="cov0" title="0">successCount := 0
+        failedCount := 0
+        for _, result := range results </span><span class="cov0" title="0">{
+                if result.Success </span><span class="cov0" title="0">{
+                        successCount++
+                }</span> else<span class="cov0" title="0"> {
+                        failedCount++
+                }</span>
+        }
+
+        <span class="cov0" title="0">fmt.Printf("\n批量转账完成!\n")
+        fmt.Printf("成功: %d 笔\n", successCount)
+        fmt.Printf("失败: %d 笔\n", failedCount)
+        fmt.Printf("总计: %d 笔\n", len(results))
+
+        return results, nil</span>
+}
+
+// executeSequentialTransfer 顺序执行转账
+func (bt *BatchTransfer) executeSequentialTransfer(records []TransferRecord) []TransferResult <span class="cov0" title="0">{
+        results := make([]TransferResult, 0, len(records))
+
+        for i, record := range records </span><span class="cov0" title="0">{
+                fmt.Printf("\n处理第 %d/%d 笔转账...\n", i+1, len(records))
+                fmt.Printf("地址: %s\n", record.Address)
+                fmt.Printf("金额: %f BTY\n", record.Amount)
+
+                result := bt.executeSingleTransfer(i, record)
+                results = append(results, result)
+
+                // 添加延迟
+                if i &lt; len(records)-1 &amp;&amp; bt.config.BTY.TransferInterval &gt; 0 </span><span class="cov0" title="0">{
+                        time.Sleep(time.Duration(bt.config.BTY.TransferInterval) * time.Millisecond)
+                }</span>
+        }
+
+        <span class="cov0" title="0">return results</span>
+}
+
+// executeConcurrentTransfer 并发执行转账
+func (bt *BatchTransfer) executeConcurrentTransfer(records []TransferRecord) []TransferResult <span class="cov0" title="0">{
+        results := make([]TransferResult, len(records))
+        var wg sync.WaitGroup
+        semaphore := make(chan struct{}, bt.config.BTY.MaxConcurrent)
+
+        for i, record := range records </span><span class="cov0" title="0">{
+                wg.Add(1)
+                go func(index int, record TransferRecord) </span><span class="cov0" title="0">{
+                        defer wg.Done()
+                        semaphore &lt;- struct{}{}        // 获取信号量
+                        defer func() </span><span class="cov0" title="0">{ &lt;-semaphore }</span>() // 释放信号量
+
+                        <span class="cov0" title="0">fmt.Printf("处理第 %d/%d 笔转账...\n", index+1, len(records))
+                        result := bt.executeSingleTransfer(index, record)
+                        results[index] = result</span>
+                }(i, record)
+        }
+
+        <span class="cov0" title="0">wg.Wait()
+        return results</span>
+}
+
+// executeSingleTransfer 执行单笔转账
+func (bt *BatchTransfer) executeSingleTransfer(index int, record TransferRecord) TransferResult <span class="cov0" title="0">{
+        result := TransferResult{
+                Index:     index,
+                Address:   record.Address,
+                Amount:    record.Amount,
+                Timestamp: time.Now(),
+        }
+
+        // 构造交易
+        tx, err := bt.btyTx.CreateRawTransaction(bt.hotWallet, record.Address, record.Amount, bt.config.BTY.Fee, "")
+        if err != nil </span><span class="cov0" title="0">{
+                result.Error = fmt.Errorf("构造交易失败: %v", err)
+                result.Success = false
+                fmt.Printf("❌ 构造交易失败: %v\n", err)
+                return result
+        }</span>
+
+        // 签名交易
+        <span class="cov0" title="0">signedTx, err := bt.btyTx.SignRawTransaction(tx, bt.privateKey)
+        if err != nil </span><span class="cov0" title="0">{
+                result.Error = fmt.Errorf("签名交易失败: %v", err)
+                result.Success = false
+                fmt.Printf("❌ 签名交易失败: %v\n", err)
+                return result
+        }</span>
+
+        // 发送交易
+        <span class="cov0" title="0">txHash, err := bt.btyClient.SendTransaction(signedTx)
+        if err != nil </span><span class="cov0" title="0">{
+                result.Error = fmt.Errorf("发送交易失败: %v", err)
+                result.Success = false
+                fmt.Printf("❌ 发送交易失败: %v\n", err)
+                return result
+        }</span>
+
+        <span class="cov0" title="0">result.TxHash = txHash
+        result.Success = true
+        fmt.Printf("✅ 转账成功! 交易哈希: %s\n", txHash)
+
+        return result</span>
+}
+
+// SaveResults 保存转账结果
+func (bt *BatchTransfer) SaveResults(results []TransferResult, filename string) error <span class="cov0" title="0">{
+        file, err := os.Create(filename)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("创建结果文件失败: %v", err)
+        }</span>
+        <span class="cov0" title="0">defer file.Close()
+
+        writer := csv.NewWriter(file)
+        defer writer.Flush()
+
+        // 写入标题行
+        headers := []string{"序号", "地址", "金额", "交易哈希", "状态", "错误信息", "时间戳"}
+        err = writer.Write(headers)
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("写入标题行失败: %v", err)
+        }</span>
+
+        // 写入数据行
+        <span class="cov0" title="0">for _, result := range results </span><span class="cov0" title="0">{
+                status := "成功"
+                if !result.Success </span><span class="cov0" title="0">{
+                        status = "失败"
+                }</span>
+
+                <span class="cov0" title="0">errorMsg := ""
+                if result.Error != nil </span><span class="cov0" title="0">{
+                        errorMsg = result.Error.Error()
+                }</span>
+
+                <span class="cov0" title="0">row := []string{
+                        fmt.Sprintf("%d", result.Index+1),
+                        result.Address,
+                        fmt.Sprintf("%.8f", result.Amount),
+                        result.TxHash,
+                        status,
+                        errorMsg,
+                        result.Timestamp.Format("2006-01-02 15:04:05"),
+                }
+
+                err = writer.Write(row)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("写入数据行失败: %v", err)
+                }</span>
+        }
+
+        <span class="cov0" title="0">fmt.Printf("转账结果已保存到: %s\n", filename)
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package main
+
+import (
+        "bytes"
+        "encoding/json"
+        "fmt"
+        "io"
+        "math/big"
+        "net/http"
+        "time"
+)
+
+// BTYClient BTY链客户端
+type BTYClient struct {
+        RPCURL string
+        Client *http.Client
+}
+
+// NewBTYClient 创建新的BTY客户端
+func NewBTYClient(rpcURL string) *BTYClient <span class="cov0" title="0">{
+        return &amp;BTYClient{
+                RPCURL: rpcURL,
+                Client: &amp;http.Client{
+                        Timeout: 30 * time.Second,
+                },
+        }
+}</span>
+
+// RPCRequest RPC请求结构体
+type RPCRequest struct {
+        JSONRPC string      `json:"jsonrpc"`
+        ID      int32       `json:"id"`
+        Method  string      `json:"method"`
+        Params  interface{} `json:"params"`
+}
+
+// RPCResponse RPC响应结构体
+type RPCResponse struct {
+        ID     int32       `json:"id"`
+        Result interface{} `json:"result"`
+        Error  *RPCError   `json:"error,omitempty"`
+}
+
+// RPCError RPC错误结构体
+type RPCError struct {
+        Code    int    `json:"code"`
+        Message string `json:"message"`
+}
+
+// AccountInfo 账户信息结构体
+type AccountInfo struct {
+        Label    string `json:"label"`
+        Currency int32  `json:"currency"`
+        Balance  int64  `json:"balance"`
+        Frozen   int64  `json:"frozen"`
+        Addr     string `json:"addr"`
+}
+
+// GetAccountsResponse 获取账户响应结构体
+type GetAccountsResponse struct {
+        Result []AccountInfo `json:"result"`
+}
+
+// SendTransactionResponse 发送交易响应结构体
+type SendTransactionResponse struct {
+        Result string `json:"result"`
+}
+
+// callRPC 调用RPC方法
+func (c *BTYClient) callRPC(method string, params interface{}) ([]byte, error) <span class="cov0" title="0">{
+        request := RPCRequest{
+                JSONRPC: "2.0",
+                ID:      1,
+                Method:  method,
+                Params:  params,
+        }
+
+        jsonData, err := json.Marshal(request)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("marshal request failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">resp, err := c.Client.Post(c.RPCURL, "application/json", bytes.NewBuffer(jsonData))
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("HTTP request failed: %v", err)
+        }</span>
+        <span class="cov0" title="0">defer resp.Body.Close()
+
+        body, err := io.ReadAll(resp.Body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("read response body failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">return body, nil</span>
+}
+
+// GetBalance 查询账户余额
+func (c *BTYClient) GetBalance(address string) (int64, error) <span class="cov0" title="0">{
+        params := []string{address}
+
+        body, err := c.callRPC("chain33.GetAccounts", params)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+
+        <span class="cov0" title="0">var response RPCResponse
+        err = json.Unmarshal(body, &amp;response)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("unmarshal response failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">if response.Error != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("RPC error: %s", response.Error.Message)
+        }</span>
+
+        // 解析结果
+        <span class="cov0" title="0">resultBytes, err := json.Marshal(response.Result)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("marshal result failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">var accounts GetAccountsResponse
+        err = json.Unmarshal(resultBytes, &amp;accounts)
+        if err != nil </span><span class="cov0" title="0">{
+                return 0, fmt.Errorf("unmarshal accounts failed: %v", err)
+        }</span>
+
+        // 查找指定地址的账户
+        <span class="cov0" title="0">for _, account := range accounts.Result </span><span class="cov0" title="0">{
+                if account.Addr == address </span><span class="cov0" title="0">{
+                        return account.Balance, nil
+                }</span>
+        }
+
+        <span class="cov0" title="0">return 0, fmt.Errorf("address %s not found", address)</span>
+}
+
+// SendTransaction 发送签名后的交易
+func (c *BTYClient) SendTransaction(signedTxData string) (string, error) <span class="cov0" title="0">{
+        params := []map[string]string{
+                {"data": signedTxData},
+        }
+
+        body, err := c.callRPC("chain33.SendTransaction", params)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+
+        <span class="cov0" title="0">var response RPCResponse
+        err = json.Unmarshal(body, &amp;response)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("unmarshal response failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">if response.Error != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("RPC error: %s", response.Error.Message)
+        }</span>
+
+        // 解析结果
+        <span class="cov0" title="0">resultBytes, err := json.Marshal(response.Result)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("marshal result failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">var sendResp SendTransactionResponse
+        err = json.Unmarshal(resultBytes, &amp;sendResp)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("unmarshal send response failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">return sendResp.Result, nil</span>
+}
+
+// FormatBalance 格式化余额显示（将int64转换为float64，考虑8位精度）
+func FormatBalance(balance int64) float64 <span class="cov0" title="0">{
+        balanceFloat := new(big.Float).SetInt64(balance)
+        divisor := new(big.Float).SetFloat64(1e8)
+        result := new(big.Float).Quo(balanceFloat, divisor)
+
+        resultFloat, _ := result.Float64()
+        return resultFloat
+}</span>
+
+// ParseBalance 解析余额（将float64转换为int64，考虑8位精度）
+func ParseBalance(balance float64) int64 <span class="cov0" title="0">{
+        balanceFloat := new(big.Float).SetFloat64(balance)
+        multiplier := new(big.Float).SetFloat64(1e8)
+        result := new(big.Float).Mul(balanceFloat, multiplier)
+
+        resultInt, _ := result.Int64()
+        return resultInt
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package main
+
+import (
+        "encoding/hex"
+        "encoding/json"
+        "fmt"
+        "math/big"
+        "math/rand"
+        "time"
+
+        "github.com/33cn/chain33/common/crypto"
+        ctypes "github.com/33cn/chain33/system/dapp/coins/types"
+        "github.com/33cn/chain33/types"
+        "github.com/golang/protobuf/proto"
+)
+
+// BTYTransaction BTY交易结构体
+type BTYTransaction struct {
+        Cointype  string
+        chainID   int32
+        AddressID int32
+}
+
+// NewBTYTransaction 创建新的BTY交易实例
+func NewBTYTransaction() *BTYTransaction <span class="cov0" title="0">{
+        return &amp;BTYTransaction{
+                Cointype:  "BTY",
+                chainID:   0, // 主链
+                AddressID: 1, // SECP256K1
+        }
+}</span>
+
+// 常量定义
+const (
+        CoinsActionTransfer = 1
+        SECP256K1           = 1
+)
+
+var (
+        big1e8   = big.NewFloat(1e8)
+        coinUnit = big1e8
+)
+
+// CreateRawTransaction 构造原始交易
+func (t *BTYTransaction) CreateRawTransaction(from, to string, amount, fee float64, data string) (interface{}, error) <span class="cov0" title="0">{
+        // 构造转账动作
+        transfer := &amp;types.AssetsTransfer{
+                Cointoken: t.Cointype,
+                Amount:    t.toBig(amount, coinUnit),
+                Note:      []byte(data),
+        }
+
+        v := &amp;ctypes.CoinsAction_Transfer{Transfer: transfer}
+        coinsAction := &amp;ctypes.CoinsAction{
+                Value: v,
+                Ty:    CoinsActionTransfer,
+        }
+
+        // 构造交易
+        tx := &amp;types.Transaction{
+                Execer:  []byte("coins"),
+                Payload: t.Encode(coinsAction),
+                Fee:     t.toBig(fee, coinUnit),
+                To:      to,
+                Nonce:   rand.New(rand.NewSource(time.Now().UnixNano())).Int63(),
+                ChainID: t.chainID,
+        }
+
+        return tx, nil
+}</span>
+
+// SignRawTransaction 签名原始交易
+func (t *BTYTransaction) SignRawTransaction(tx interface{}, privkey string) (string, error) <span class="cov0" title="0">{
+        // 将交易转换为字节
+        var txBytes []byte
+        if protoMsg, ok := tx.(proto.Message); ok </span><span class="cov0" title="0">{
+                txBytes = t.Encode(protoMsg)
+        }</span> else<span class="cov0" title="0"> {
+                // 如果不是 protobuf 消息，尝试其他编码方式
+                if txData, ok := tx.(*types.Transaction); ok </span><span class="cov0" title="0">{
+                        txBytes = t.Encode(txData)
+                }</span> else<span class="cov0" title="0"> {
+                        return "", fmt.Errorf("unsupported transaction type")
+                }</span>
+        }
+
+        // 解析私钥
+        <span class="cov0" title="0">hexprivkey, err := t.FromHex(privkey)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("parse private key failed: %v", err)
+        }</span>
+
+        // 加载加密算法
+        <span class="cov0" title="0">cr, err := crypto.Load(t.GetSignatureTypeName(SECP256K1), -1)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("load crypto failed: %v", err)
+        }</span>
+
+        // 从私钥创建密钥对
+        <span class="cov0" title="0">priv, err := cr.PrivKeyFromBytes(hexprivkey)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("create private key failed: %v", err)
+        }</span>
+
+        // 解析交易
+        <span class="cov0" title="0">var txdata types.Transaction
+        err = json.Unmarshal(txBytes, &amp;txdata)
+        if err != nil </span><span class="cov0" title="0">{
+                err = types.Decode(txBytes, &amp;txdata)
+                if err != nil </span><span class="cov0" title="0">{
+                        return "", fmt.Errorf("decode transaction failed: %v", err)
+                }</span>
+        }
+
+        // 清除签名
+        <span class="cov0" title="0">txdata.Signature = nil
+        data := t.Encode(&amp;txdata)
+
+        // 签名
+        pub := priv.PubKey()
+        sign := priv.Sign(data)
+
+        // 构造签名
+        ty := types.EncodeSignID(SECP256K1, t.AddressID)
+        txdata.Signature = &amp;types.Signature{
+                Ty:        ty,
+                Pubkey:    pub.Bytes(),
+                Signature: sign.Bytes(),
+        }
+
+        // 编码并返回十六进制字符串
+        return hex.EncodeToString(t.Encode(&amp;txdata)), nil</span>
+}
+
+// toBig 将float64转换为int64（考虑精度）
+func (t *BTYTransaction) toBig(amount float64, unit *big.Float) int64 <span class="cov0" title="0">{
+        bf := big.NewFloat(amount)
+        bf = bf.Mul(bf, unit)
+        amountInWei, _ := bf.Int64()
+        return amountInWei
+}</span>
+
+// FromHex 从十六进制字符串解析字节
+func (t *BTYTransaction) FromHex(s string) ([]byte, error) <span class="cov0" title="0">{
+        if len(s) &gt; 1 </span><span class="cov0" title="0">{
+                if s[0:2] == "0x" || s[0:2] == "0X" </span><span class="cov0" title="0">{
+                        s = s[2:]
+                }</span>
+                <span class="cov0" title="0">if len(s)%2 == 1 </span><span class="cov0" title="0">{
+                        s = "0" + s
+                }</span>
+                <span class="cov0" title="0">return hex.DecodeString(s)</span>
+        }
+        <span class="cov0" title="0">return nil, nil</span>
+}
+
+// Encode 编码protobuf消息
+func (t *BTYTransaction) Encode(data proto.Message) []byte <span class="cov0" title="0">{
+        b, err := proto.Marshal(data)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return b</span>
+}
+
+// GetSignatureTypeName 获取签名类型名称
+func (t *BTYTransaction) GetSignatureTypeName(signType int) string <span class="cov0" title="0">{
+        if signType == 1 </span><span class="cov0" title="0">{
+                return "secp256k1"
+        }</span> else<span class="cov0" title="0"> if signType == 2 </span><span class="cov0" title="0">{
+                return "ed25519"
+        }</span> else<span class="cov0" title="0"> if signType == 3 </span><span class="cov0" title="0">{
+                return "sm2"
+        }</span> else<span class="cov0" title="0"> {
+                return "unknown"
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package main
+
+import (
+        "os"
+
+        "gopkg.in/yaml.v2"
+)
+
+// Config 配置结构体
+type Config struct {
+        BTY BTYConfig `yaml:"bty"`
+        CSV CSVConfig `yaml:"csv"`
+        Log LogConfig `yaml:"log"`
+}
+
+// BTYConfig BTY链配置
+type BTYConfig struct {
+        RPCURL              string  `yaml:"rpc_url"`
+        HotWalletPrivateKey string  `yaml:"hot_wallet_private_key"`
+        Fee                 float64 `yaml:"fee"`
+        TransferInterval    int     `yaml:"transfer_interval"`
+        MaxConcurrent       int     `yaml:"max_concurrent"`
+}
+
+// CSVConfig CSV文件配置
+type CSVConfig struct {
+        FilePath  string `yaml:"file_path"`
+        Encoding  string `yaml:"encoding"`
+        HasHeader bool   `yaml:"has_header"`
+}
+
+// LogConfig 日志配置
+type LogConfig struct {
+        Level   string `yaml:"level"`
+        File    string `yaml:"file"`
+        Console bool   `yaml:"console"`
+}
+
+// LoadConfig 加载配置文件
+func LoadConfig(configPath string) (*Config, error) <span class="cov0" title="0">{
+        data, err := os.ReadFile(configPath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">var config Config
+        err = yaml.Unmarshal(data, &amp;config)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">return &amp;config, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package main
+
+import (
+        "encoding/csv"
+        "fmt"
+        "math/big"
+        "os"
+        "strconv"
+)
+
+// TransferRecord 转账记录结构体
+type TransferRecord struct {
+        Address string
+        Amount  float64
+}
+
+// CSVProcessor CSV处理器
+type CSVProcessor struct {
+        FilePath  string
+        HasHeader bool
+}
+
+// NewCSVProcessor 创建新的CSV处理器
+func NewCSVProcessor(filePath string, hasHeader bool) *CSVProcessor <span class="cov0" title="0">{
+        return &amp;CSVProcessor{
+                FilePath:  filePath,
+                HasHeader: hasHeader,
+        }
+}</span>
+
+// ReadTransferRecords 读取转账记录
+func (p *CSVProcessor) ReadTransferRecords() ([]TransferRecord, error) <span class="cov0" title="0">{
+        file, err := os.Open(p.FilePath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("open CSV file failed: %v", err)
+        }</span>
+        <span class="cov0" title="0">defer file.Close()
+
+        reader := csv.NewReader(file)
+        records, err := reader.ReadAll()
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("read CSV file failed: %v", err)
+        }</span>
+
+        <span class="cov0" title="0">var transferRecords []TransferRecord
+        startIndex := 0
+
+        // 如果有标题行，跳过第一行
+        if p.HasHeader &amp;&amp; len(records) &gt; 0 </span><span class="cov0" title="0">{
+                startIndex = 1
+        }</span>
+
+        // 解析每一行
+        <span class="cov0" title="0">for i := startIndex; i &lt; len(records); i++ </span><span class="cov0" title="0">{
+                record := records[i]
+                if len(record) &lt; 2 </span><span class="cov0" title="0">{
+                        continue</span> // 跳过格式不正确的行
+                }
+
+                <span class="cov0" title="0">address := record[0]
+                amountStr := record[1]
+
+                // 解析金额
+                amount, err := strconv.ParseFloat(amountStr, 64)
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Printf("警告: 第%d行金额解析失败: %s, 跳过此行\n", i+1, amountStr)
+                        continue</span>
+                }
+
+                // 验证金额
+                <span class="cov0" title="0">if amount &lt;= 0 </span><span class="cov0" title="0">{
+                        fmt.Printf("警告: 第%d行金额必须大于0: %f, 跳过此行\n", i+1, amount)
+                        continue</span>
+                }
+
+                <span class="cov0" title="0">transferRecords = append(transferRecords, TransferRecord{
+                        Address: address,
+                        Amount:  amount,
+                })</span>
+        }
+
+        <span class="cov0" title="0">return transferRecords, nil</span>
+}
+
+// CalculateTotalAmount 计算总转账金额
+func (p *CSVProcessor) CalculateTotalAmount(records []TransferRecord) float64 <span class="cov0" title="0">{
+        total := 0.0
+        for _, record := range records </span><span class="cov0" title="0">{
+                total += record.Amount
+        }</span>
+        <span class="cov0" title="0">return total</span>
+}
+
+// ValidateRecords 验证转账记录
+func (p *CSVProcessor) ValidateRecords(records []TransferRecord) error <span class="cov0" title="0">{
+        if len(records) == 0 </span><span class="cov0" title="0">{
+                return fmt.Errorf("没有有效的转账记录")
+        }</span>
+
+        <span class="cov0" title="0">for i, record := range records </span><span class="cov0" title="0">{
+                // 验证地址格式（简单验证）
+                if len(record.Address) == 0 </span><span class="cov0" title="0">{
+                        return fmt.Errorf("第%d行地址为空", i+1)
+                }</span>
+
+                // 验证金额
+                <span class="cov0" title="0">if record.Amount &lt;= 0 </span><span class="cov0" title="0">{
+                        return fmt.Errorf("第%d行金额必须大于0: %f", i+1, record.Amount)
+                }</span>
+        }
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// FormatAmount 格式化金额显示
+func FormatAmount(amount float64) string <span class="cov0" title="0">{
+        return fmt.Sprintf("%.8f", amount)
+}</span>
+
+// ParseAmount 解析金额字符串
+func ParseAmount(amountStr string) (float64, error) <span class="cov0" title="0">{
+        return strconv.ParseFloat(amountStr, 64)
+}</span>
+
+// ConvertToSatoshi 将BTY转换为聪（最小单位）
+func ConvertToSatoshi(amount float64) int64 <span class="cov0" title="0">{
+        amountFloat := new(big.Float).SetFloat64(amount)
+        multiplier := new(big.Float).SetFloat64(1e8)
+        result := new(big.Float).Mul(amountFloat, multiplier)
+
+        resultInt, _ := result.Int64()
+        return resultInt
+}</span>
+
+// ConvertFromSatoshi 将聪转换为BTY
+func ConvertFromSatoshi(satoshi int64) float64 <span class="cov0" title="0">{
+        satoshiFloat := new(big.Float).SetInt64(satoshi)
+        divisor := new(big.Float).SetFloat64(1e8)
+        result := new(big.Float).Quo(satoshiFloat, divisor)
+
+        resultFloat, _ := result.Float64()
+        return resultFloat
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package main
+
+import (
+        "flag"
+        "fmt"
+        "os"
+        "strings"
+        "time"
+)
+
+func main() <span class="cov0" title="0">{
+        // 定义命令行参数
+        var (
+                configFile = flag.String("config", "config.yaml", "配置文件路径")
+                checkOnly  = flag.Bool("check", false, "仅检查余额，不执行转账")
+                hotWallet  = flag.String("wallet", "", "热钱包地址")
+                privateKey = flag.String("key", "", "热钱包私钥（16进制格式）")
+                help       = flag.Bool("help", false, "显示帮助信息")
+        )
+        flag.Parse()
+
+        // 显示帮助信息
+        if *help </span><span class="cov0" title="0">{
+                showHelp()
+                return
+        }</span>
+
+        // 加载配置文件
+        <span class="cov0" title="0">config, err := LoadConfig(*configFile)
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Printf("加载配置文件失败: %v\n", err)
+                os.Exit(1)
+        }</span>
+
+        // 创建批量转账实例
+        <span class="cov0" title="0">batchTransfer := NewBatchTransfer(config)
+
+        // 设置热钱包信息
+        if *hotWallet != "" </span><span class="cov0" title="0">{
+                config.BTY.HotWalletPrivateKey = *privateKey
+        }</span>
+
+        <span class="cov0" title="0">if config.BTY.HotWalletPrivateKey == "" || config.BTY.HotWalletPrivateKey == "your_private_key_here" </span><span class="cov0" title="0">{
+                fmt.Println("错误: 请在配置文件中设置热钱包私钥或使用 -key 参数")
+                os.Exit(1)
+        }</span>
+
+        // 从私钥推导地址（这里简化处理，实际应该从私钥推导地址）
+        <span class="cov0" title="0">if *hotWallet == "" </span><span class="cov0" title="0">{
+                fmt.Println("错误: 请使用 -wallet 参数指定热钱包地址")
+                os.Exit(1)
+        }</span>
+
+        <span class="cov0" title="0">batchTransfer.SetHotWallet(*hotWallet, config.BTY.HotWalletPrivateKey)
+
+        // 仅检查余额
+        if *checkOnly </span><span class="cov0" title="0">{
+                err = batchTransfer.CheckBalance()
+                if err != nil </span><span class="cov0" title="0">{
+                        fmt.Printf("余额检查失败: %v\n", err)
+                        os.Exit(1)
+                }</span>
+                <span class="cov0" title="0">fmt.Println("余额检查完成")
+                return</span>
+        }
+
+        // 执行批量转账
+        <span class="cov0" title="0">fmt.Println("=== BTY批量转账工具 ===")
+        fmt.Printf("配置文件: %s\n", *configFile)
+        fmt.Printf("CSV文件: %s\n", config.CSV.FilePath)
+        fmt.Printf("热钱包地址: %s\n", *hotWallet)
+        fmt.Printf("RPC地址: %s\n", config.BTY.RPCURL)
+        fmt.Printf("手续费: %f BTY\n", config.BTY.Fee)
+        fmt.Printf("转账间隔: %d ms\n", config.BTY.TransferInterval)
+        fmt.Printf("最大并发: %d\n", config.BTY.MaxConcurrent)
+        fmt.Println("========================")
+
+        // 确认执行
+        fmt.Print("\n确认执行批量转账? (y/N): ")
+        var confirm string
+        fmt.Scanln(&amp;confirm)
+        if strings.ToLower(confirm) != "y" &amp;&amp; strings.ToLower(confirm) != "yes" </span><span class="cov0" title="0">{
+                fmt.Println("已取消操作")
+                return
+        }</span>
+
+        // 执行转账
+        <span class="cov0" title="0">results, err := batchTransfer.ExecuteBatchTransfer()
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Printf("批量转账失败: %v\n", err)
+                os.Exit(1)
+        }</span>
+
+        // 保存结果
+        <span class="cov0" title="0">resultFile := fmt.Sprintf("transfer_results_%s.csv", time.Now().Format("20060102_150405"))
+        err = batchTransfer.SaveResults(results, resultFile)
+        if err != nil </span><span class="cov0" title="0">{
+                fmt.Printf("保存结果失败: %v\n", err)
+        }</span>
+
+        <span class="cov0" title="0">fmt.Println("\n批量转账程序执行完成!")</span>
+}
+
+// showHelp 显示帮助信息
+func showHelp() <span class="cov0" title="0">{
+        fmt.Println("BTY批量转账工具")
+        fmt.Println("")
+        fmt.Println("用法:")
+        fmt.Println("  batchTransfer [选项]")
+        fmt.Println("")
+        fmt.Println("选项:")
+        fmt.Println("  -config string")
+        fmt.Println("        配置文件路径 (默认: config.yaml)")
+        fmt.Println("  -check")
+        fmt.Println("        仅检查余额，不执行转账")
+        fmt.Println("  -wallet string")
+        fmt.Println("        热钱包地址")
+        fmt.Println("  -key string")
+        fmt.Println("        热钱包私钥（16进制格式）")
+        fmt.Println("  -help")
+        fmt.Println("        显示帮助信息")
+        fmt.Println("")
+        fmt.Println("示例:")
+        fmt.Println("  batchTransfer -config config.yaml -wallet 1HvzPof2nZLJkwUCsWgJBz2FZqJvUi8G2d -key abc123...")
+        fmt.Println("  batchTransfer -check -wallet 1HvzPof2nZLJkwUCsWgJBz2FZqJvUi8G2d")
+        fmt.Println("")
+        fmt.Println("配置文件格式:")
+        fmt.Println("  bty:")
+        fmt.Println("    rpc_url: http://localhost:8801")
+        fmt.Println("    hot_wallet_private_key: your_private_key_here")
+        fmt.Println("    fee: 0.001")
+        fmt.Println("    transfer_interval: 1000")
+        fmt.Println("    max_concurrent: 5")
+        fmt.Println("")
+        fmt.Println("  csv:")
+        fmt.Println("    file_path: transfers.csv")
+        fmt.Println("    has_header: true")
+        fmt.Println("")
+        fmt.Println("CSV文件格式:")
+        fmt.Println("  address,amount")
+        fmt.Println("  1HvzPof2nZLJkwUCsWgJBz2FZqJvUi8G2d,0.1")
+        fmt.Println("  1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa,0.2")
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

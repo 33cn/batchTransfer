@@ -1,0 +1,34 @@
+# BTY批量转账配置文件
+bty:
+  # BTY链RPC地址
+  rpc_url: "https://mainnet.bityuan.com/api"
+  # 热钱包私钥（16进制格式，不包含0x前缀）
+  hot_wallet_private_key: "你的私钥"
+  # 地址签名类型：0是1x地址签名，2是ETH的0x格式地址签名
+  address_id: 0
+  # 转账手续费（单位：BTY）
+  fee: 0.001
+  # 每次转账间隔时间（毫秒）
+  transfer_interval: 1000
+  # 最大并发转账数量
+  max_concurrent: 5
+
+# CSV文件配置
+csv:
+  # CSV文件路径
+  file_path: "test_addresses.csv"
+  # CSV文件编码
+  encoding: "utf-8"
+  # 是否包含标题行
+  has_header: true
+  # 是否允许混合地址格式（BTC和ETH地址同时存在）
+  allow_mixed_addresses: true
+
+# 日志配置
+log:
+  # 日志级别: debug, info, warn, error
+  level: "info"
+  # 日志文件路径
+  file: "batch_transfer.log"
+  # 是否输出到控制台
+  console: true 
